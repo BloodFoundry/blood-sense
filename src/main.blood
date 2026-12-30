@@ -1,0 +1,105 @@
+namespace blood_sense
+
+// The transport validates the outer compiler envelope and forwards diagnostics.
+// Keep the compiler's original text even when its display format changes.
+@derive(std.Json)
+priv struct Input {
+    ok: bool,
+    diagnostics: Vec<str>,
+}
+
+@derive(std.Json)
+priv struct Location {
+    file: str,
+    line: u64,
+    column: u64,
+}
+
+@derive(std.Json)
+priv struct Issue {
+    code: str,
+    message: str,
+    location: Option<Location>,
+    expected: str,
+    found: str,
+    suggestion: str,
+    raw: str,
+}
+
+@derive(std.Json)
+priv struct Result {
+    ok: bool,
+    count: u64,
+    omitted: u64,
+    diagnostics: Vec<Issue>,
+}
+
+// Split from the right so drive letters and paths containing spaces survive.
+priv fn parse_location(input: str) -> Option<Location> {
+    let tokens = input.trim().split(":")
+    let n = tokens.len()
+    if n < 3 { return .None }
+    let line = std.num.parse_u64(tokens[n - 2]) ?? 0
+    let column = std.num.parse_u64(tokens[n - 1]) ?? 0
+    let file = std.text.join(tokens.slice(0, n - 2), ":")
+    if line == 0 || column == 0 || file.is_empty() { return .None }
+    .Some(Location { file, line, column })
+}
+
+priv fn source_location(raw: str) -> Option<Location> {
+    for row in raw.lines() {
+        let line = row.trim()
+        if line.starts_with("--> ") { return parse_location(line.split("--> ")[1]) }
+    }
+    .None
+}
+
+priv fn hint(code: str) -> str {
+    match code {
+        "type_mismatch" => "Check the required type and the expression that produced the value. Use blood_lookup for the called function.",
+        "unbound_name" => "Check the spelling and namespace with blood_lookup.",
+        "unknown_symbol" => "Look up the fully qualified name in this compiler version.",
+        "use_after_move" => "Review the last move and any later uses. See blood_docs for ownership.",
+        "service_wiring" => "Read the callee's needs clause with blood_lookup. Check which services the caller provides or declares.",
+        "unhandled_failure" => "Handle the failure or propagate it to a matching fails clause. See blood_docs for effects.",
+        "syntax_error" => "Check punctuation near the reported token, including the preceding expression.",
+        "missing_effect" => "Check the callee's needs and the enclosing effect handler. See blood_docs for effects.",
+        _ => "Read the compiler message and recheck after changing the source.",
+    }
+}
+
+priv fn diagnose(raw: str) -> Issue {
+    let lines = raw.lines()
+    let message = if lines.is_empty() { "" } else { lines[0].trim() }
+    let split = message.split("rejected ")
+    let code = if split.len() > 1 { split[1].split(":")[0].trim() } else { "compiler" }
+    if code.is_empty() { code = "compiler" }
+    let expected = ""
+    let found = ""
+    if code == "type_mismatch" {
+        let quoted = message.split("`")
+        if quoted.len() >= 5 && quoted[0].ends_with("expected ") && quoted[2] == ", found " {
+            expected = quoted[1].clone()
+            found = quoted[3].clone()
+        }
+    }
+    Issue { code: code.clone(), message, location: source_location(raw), expected, found, suggestion: hint(code), raw: raw.clone() }
+}
+
+priv fn summarize(input: Input) -> Result {
+    let diagnostics: Vec<Issue> = []
+    for row in input.diagnostics {
+        if diagnostics.len() == 25 { break }
+        diagnostics.push(diagnose(row))
+    }
+    let count = input.diagnostics.len()
+    Result { ok: input.ok, count, omitted: count - diagnostics.len(), diagnostics }
+}
+
+pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    provide { std.sys.Host } {
+        let raw = std.sys.Stdio.read_all_bytes(4194304)?.to_str()?
+        let input: Input = std.json.decode(raw)?
+        std.sys.Stdio.write_out(std.json.encode(summarize(input)))?
+    }
+}
