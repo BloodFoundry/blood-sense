@@ -1,0 +1,47 @@
+namespace blood_sense
+
+test "Real check output preserves the source, types and position" {
+    let text = "[check] rejected type_mismatch: expected `u8`, found `str` (demo.main) at main.blood:2:23 (expr 0)\n --> main.blood:2:23\n"
+    let issue = diagnose(text)
+    assert issue.code == "type_mismatch"
+    assert issue.found == "str"
+    assert issue.expected == "u8"
+    let pos = issue.location ?? { assert false; return }
+    assert pos.line == 2 && pos.column == 23
+    assert pos.file == "main.blood"
+    assert issue.raw == text
+}
+
+test "Windows drive letters and spaces are retained" {
+    let file = "C:\\My Project\\main.blood"
+    let pos = parse_location("$file:32:15") ?? { assert false; return }
+    assert pos.file == file
+    assert pos.line == 32 && pos.column == 15
+}
+
+test "Missing positions are not guessed" {
+    assert parse_location("main.blood:zero:8") is .None
+    assert parse_location("main.blood:0:1") is .None
+    assert diagnose("New format").location is .None
+    assert diagnose("").code == "compiler"
+}
+
+test "Never turn an unsuccessful check into success" {
+    let report = summarize(Input { ok: false, diagnostics: [] })
+    assert !report.ok
+    assert report.count == 0
+}
+
+test "Output counts stay accurate when truncating" {
+    let rows: Vec<str> = []
+    for i in 0..28 { rows.push("diagnostic $i") }
+    let report = summarize(Input { ok: false, diagnostics: rows })
+    assert report.omitted == 3 && report.count == 28
+    assert report.diagnostics.len() == 25
+}
+
+test "Structured reports round trip through JSON" {
+    let report = summarize(Input { ok: true, diagnostics: [] })
+    let copy: Result = std.json.decode(std.json.encode(report))?
+    assert copy.ok && copy.count == 0
+}
