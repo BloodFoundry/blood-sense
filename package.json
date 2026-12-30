@@ -1,0 +1,29 @@
+{
+  "name": "@bloodfoundry/blood-sense",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local, compiler-backed Blood tools for MCP clients",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "start": "node dist/server.mjs",
+    "test": "node --test tests/mcp.test.mjs",
+    "demo": "node dist/demo.mjs",
+    "test:matrix": "node tests/matrix.mjs",
+    "test:codex": "node scripts/codex-smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "22.20.8",
+    "esbuild": "0.27.4",
+    "typescript": "5.9.3"
+  }
+}

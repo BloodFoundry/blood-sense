@@ -1,0 +1,10 @@
+/node_modules/
+/dist/
+.blood/
+*.obj
+*.exe
+*.o
+*.log
+*.tmp
+.env
+.DS_Store

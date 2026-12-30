@@ -1,0 +1,11 @@
+Package {
+    name: "blood_sense"
+    version: "0.1.0"
+    toolchain: "0.0.28"
+    entry: "blood_sense.main"
+    windows: Windows {
+        product: "BloodSense"
+        company: "BloodFoundry"
+        description: "Structured diagnostics for the Blood compiler"
+    }
+}
